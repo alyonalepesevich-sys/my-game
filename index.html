@@ -1,0 +1,1325 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>История Димы: Побег и Новая Жизнь</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    body, html { width: 100%; height: 100%; overflow: hidden; background: #181c18; font-family: Arial, sans-serif; color: #fff; }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+
+    #hud {
+      position: fixed; top: 10px; left: 10px; right: 10px;
+      display: flex; justify-content: space-between; align-items: center;
+      pointer-events: none; z-index: 10; flex-wrap: wrap; gap: 8px;
+    }
+    .panel {
+      background: rgba(15, 20, 15, 0.88); border: 1px solid #3c4d3c;
+      padding: 8px 12px; border-radius: 8px; font-size: 13px; font-weight: bold;
+      display: flex; align-items: center; gap: 10px; pointer-events: auto; flex-wrap: wrap;
+    }
+    .hp-bar { width: 90px; height: 11px; background: #331111; border-radius: 6px; overflow: hidden; border: 1px solid #662222; }
+    .hp-fill { height: 100%; background: #e53935; width: 100%; transition: width 0.1s; }
+    .money { color: #ffd54f; }
+    .safe-badge { background: #2e7d32; color: #fff; padding: 3px 8px; border-radius: 4px; font-size: 12px; display: none; }
+    .zone-badge { background: #37474f; color: #eceff1; padding: 3px 8px; border-radius: 4px; font-size: 12px; }
+
+    #bossBarWrap {
+      position: fixed; top: 62px; left: 50%; transform: translateX(-50%);
+      background: rgba(20, 0, 0, 0.85); border: 2px solid #d32f2f;
+      padding: 6px 14px; border-radius: 8px; z-index: 11; display: none;
+      text-align: center; min-width: 260px;
+    }
+    #bossHpBar { width: 100%; height: 12px; background: #330000; border-radius: 6px; overflow: hidden; margin-top: 4px; }
+    #bossHpFill { height: 100%; background: #ff1744; width: 100%; }
+
+    #shop {
+      position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
+      display: flex; gap: 5px; z-index: 10; flex-wrap: wrap; justify-content: center;
+      width: 98%; max-width: 920px;
+    }
+    .w-btn {
+      background: rgba(20, 25, 20, 0.92); border: 2px solid #455a64; color: #eceff1;
+      padding: 5px 8px; border-radius: 8px; cursor: pointer; font-size: 11px;
+      display: flex; flex-direction: column; align-items: center; min-width: 80px;
+    }
+    .w-btn.active { border-color: #ffb300; background: rgba(60, 50, 20, 0.95); }
+    .w-btn.locked { opacity: 0.85; border-color: #555; }
+    .w-price { color: #ffd54f; font-weight: bold; margin-top: 2px; }
+
+    .overlay {
+      position: fixed; inset: 0; background: rgba(10, 14, 10, 0.94);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      z-index: 25; text-align: center; gap: 12px; padding: 20px; overflow-y: auto;
+    }
+    .diff-btn, .choice-btn {
+      width: 300px; padding: 12px 14px; border-radius: 10px; border: 2px solid #555;
+      background: #1e271e; color: #fff; font-size: 15px; font-weight: bold;
+      cursor: pointer; text-align: left;
+    }
+    .choice-btn { text-align: center; background: #1c2833; border-color: #42a5f5; }
+    .diff-btn small { display: block; font-weight: normal; color: #b0bec5; margin-top: 4px; font-size: 12px; }
+    .custom-row { display: flex; gap: 8px; width: 300px; }
+    .custom-row input {
+      flex: 1; padding: 10px; border-radius: 8px; border: 2px solid #66bb6a;
+      background: #111; color: #fff; font-size: 14px; user-select: text; -webkit-user-select: text;
+    }
+    .custom-row button {
+      padding: 10px 14px; border-radius: 8px; border: none; background: #43a047;
+      color: #fff; font-weight: bold; cursor: pointer;
+    }
+
+    #talkBtn {
+      position: fixed; bottom: 85px; left: 50%; transform: translateX(-50%);
+      padding: 12px 22px; background: #ff9800; color: #000; font-weight: bold;
+      border: 2px solid #fff; border-radius: 24px; font-size: 15px; z-index: 15;
+      display: none; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+    }
+
+    #gameOver, #countryModal, #jobModal { display: none; }
+    #gameOver button {
+      padding: 12px 28px; font-size: 18px; font-weight: bold;
+      background: #43a047; color: #fff; border: none; border-radius: 8px; cursor: pointer;
+    }
+
+    .touch-zone {
+      position: fixed; bottom: 95px; width: 110px; height: 110px;
+      border-radius: 50%; background: rgba(255,255,255,0.08);
+      border: 2px solid rgba(255,255,255,0.2); z-index: 9; display: none; touch-action: none;
+    }
+    #stickMove { left: 20px; }
+    #stickAim { right: 20px; }
+    .stick-knob {
+      position: absolute; width: 44px; height: 44px; border-radius: 50%;
+      background: rgba(255,255,255,0.35); top: 31px; left: 31px; pointer-events: none;
+    }
+    @media (pointer: coarse) {
+      .touch-zone { display: block; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="startMenu" class="overlay">
+  <h1>🧟 ИСТОРИЯ ДИМЫ: ПОБЕГ ИЗ РОССИИ</h1>
+  <p style="color:#cfd8dc;max-width:440px;">Дима начинает в лесу в России. Добеги 10 000 м до машины, пройди 7 000 м по городу, найди девушку и улети в новую страну!</p>
+  <button class="diff-btn" style="border-color:#66bb6a;" onclick="startGame('easy')">
+    🟢 ЛЁГКИЙ УРОВЕНЬ
+    <small>Только зомби • Босс: Сильный Зомби (300 HP)</small>
+  </button>
+  <button class="diff-btn" style="border-color:#ffa726;" onclick="startGame('medium')">
+    🟡 СРЕДНИЙ УРОВЕНЬ
+    <small>Зомби + Кони + Домики • Босс: Зомби-Маг (400 HP)</small>
+  </button>
+  <button class="diff-btn" style="border-color:#ef5350;" onclick="startGame('hard')">
+    🔴 СЛОЖНЫЙ УРОВЕНЬ
+    <small>Много зомби и коней + Домики • Босс: Халк (1000 HP)</small>
+  </button>
+</div>
+
+<div id="countryModal" class="overlay">
+  <h2>✈️ ДИМА НАШЁЛ ДЕВУШКУ!</h2>
+  <p style="color:#cfd8dc;max-width:420px;">Вы прорвались сквозь зомби-апокалипсис в России к самолёту! Куда вы улетите жить?</p>
+  <button class="choice-btn" onclick="chooseCountry('Беларусь')">🇧🇾 Беларусь</button>
+  <button class="choice-btn" onclick="chooseCountry('Китай')">🇨🇳 Китай</button>
+  <button class="choice-btn" onclick="chooseCountry('Австралия')">🇦🇺 Австралия</button>
+  <div class="custom-row">
+    <input type="text" id="customCountryInput" placeholder="Или напиши свою страну..." />
+    <button onclick="chooseCustomCountry()">Лететь</button>
+  </div>
+</div>
+
+<div id="jobModal" class="overlay">
+  <h2 id="welcomeCountryTitle">🌍 ДОБРО ПОЖАЛОВАТЬ!</h2>
+  <p style="color:#cfd8dc;max-width:420px;">Дима и его девушка в безопасности. Кем Дима устроится работать на новом месте?</p>
+  <button class="choice-btn" onclick="chooseJob('Медик')">🩺 Медик</button>
+  <button class="choice-btn" onclick="chooseJob('Строитель')">👷 Строитель</button>
+  <button class="choice-btn" onclick="chooseJob('Учитель')">📚 Учитель</button>
+  <div class="custom-row">
+    <input type="text" id="customJobInput" placeholder="Или впиши свою профессию..." />
+    <button onclick="chooseCustomJob()">Выбрать</button>
+  </div>
+</div>
+
+<div id="hud">
+  <div class="panel">
+    <div class="zone-badge" id="zoneBadge">🇷🇺 Россия: Лес</div>
+    <div>Дима HP: <div class="hp-bar"><div class="hp-fill" id="hpFill"></div></div></div>
+    <div id="armorWrap">Броня: <div class="hp-bar" style="border-color:#1e88e5;background:#0d253f;"><div class="hp-fill" id="armorFill" style="background:#42a5f5;width:0%;"></div></div></div>
+    <div id="shieldHud" style="color:#4dd0e1;display:none;">🛡️ Щит: <span id="shieldVal">0</span>с</div>
+    <div class="money">💰 <span id="moneyVal">0</span> $</div>
+    <div id="distWrap">Цель: <span id="distVal">0</span> / <span id="goalVal">10000</span> м</div>
+    <div id="lifeInfo" style="color:#81c784;display:none;"></div>
+    <div class="safe-badge" id="safeBadge">🏠 В УКРЫТИИ</div>
+  </div>
+</div>
+
+<div id="bossBarWrap">
+  <div id="bossName" style="font-weight:bold;font-size:13px;color:#ff8a80;">БОСС</div>
+  <div id="bossHpBar"><div id="bossHpFill"></div></div>
+</div>
+
+<button id="talkBtn" onclick="interactNearby()">💬 Познакомиться</button>
+<div id="shop"></div>
+
+<div id="stickMove" class="touch-zone"><div class="stick-knob" id="knobMove"></div></div>
+<div id="stickAim" class="touch-zone"><div class="stick-knob" id="knobAim"></div></div>
+
+<div id="gameOver" class="overlay">
+  <h1>ДИМА ПОГИБ</h1>
+  <p id="finalStats">Пройдено: 0 м</p>
+  <button onclick="openMenu()">Начать заново</button>
+</div>
+
+<canvas id="game"></canvas>
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+const WEAPONS = [
+  { id: 0, name: '1. Револьвер', price: 0, owned: true, rate: 320, damage: 35, speed: 12, count: 1, spread: 0.04, color: '#ffe082', radius: 4, type: 'bullet' },
+  { id: 1, name: '2. Дробовик', price: 60, owned: false, rate: 750, damage: 22, speed: 10, count: 6, spread: 0.32, color: '#ffab40', radius: 3.5, type: 'bullet' },
+  { id: 2, name: '3. Пулемёт', price: 150, owned: false, rate: 95, damage: 18, speed: 14, count: 1, spread: 0.12, color: '#fff59d', radius: 3, type: 'bullet' },
+  { id: 3, name: '4. Огнемёт', price: 280, owned: false, rate: 45, damage: 8, speed: 6, count: 2, spread: 0.25, color: '#ff5722', radius: 9, type: 'flame', life: 24 },
+  { id: 4, name: '5. Базука', price: 450, owned: false, rate: 1100, damage: 160, speed: 8, count: 1, spread: 0.02, color: '#ef5350', radius: 7, type: 'rocket', blast: 95 }
+];
+
+const DIFF_CONFIG = {
+  easy:   { label: 'Лёгкий',  maxZombies: 24, spawnRate: 0.03,  horseChance: 0,    houses: false, bossType: 'strong', bossHp: 300,  bossName: '🧟 СИЛЬНЫЙ ЗОМБИ (300 HP)' },
+  medium: { label: 'Средний', maxZombies: 34, spawnRate: 0.045, horseChance: 0.25, houses: true,  bossType: 'mage',   bossHp: 400,  bossName: '🧙 ЗОМБИ-МАГ (400 HP)' },
+  hard:   { label: 'Сложный', maxZombies: 52, spawnRate: 0.075, horseChance: 0.38, houses: true,  bossType: 'hulk',   bossHp: 1000, bossName: '💪 ЗОМБИ-ХАЛК (1000 HP)' }
+};
+
+let difficulty = 'easy';
+let gameStarted = false;
+let isGameOver = false;
+let isPausedModal = false;
+let locationStage = 'forest'; // 'forest', 'city', 'peaceful'
+
+const FOREST_CAR_X = 10000 * 20; // 10 000 м
+const CITY_GIRL_X  = 7000 * 20;  // 7 000 м
+
+let currentWeapon = 0;
+let money = 0;
+let speedLevel = 0;
+const MAX_SPEED_LEVEL = 5;
+let lastShot = 0;
+let bossSpawned = false;
+let bossDefeated = false;
+
+let chosenCountry = 'Беларусь';
+let chosenJob = 'Медик';
+let friendsCount = 0;
+
+const player = { x: 0, y: 0, r: 16, hp: 100, maxHp: 100, armor: 0, maxArmor: 100, shieldTimer: 0, baseSpeed: 3.5, speed: 3.5, angle: 0 };
+const camera = { x: 0, y: 0 };
+
+let bullets = [];
+let zombies = [];
+let coins = [];
+let particles = [];
+let obstacles = [];
+let safeHouses = [];
+let decals = [];
+let chests = [];
+let npcs = [];
+let workBuilding = null;
+let floatingTexts = [];
+let generatedUpToX = -600;
+
+function addPopup(x, y, text, color) {
+  floatingTexts.push({ x, y, text, color, life: 65 });
+}
+
+function updatePlayerSpeed() {
+  player.speed = player.baseSpeed + speedLevel * 0.45;
+}
+
+const keys = {};
+const mouse = { x: canvas.width / 2, y: canvas.height / 2, down: false };
+
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.key >= '1' && '5' >= e.key && locationStage !== 'peaceful') selectOrBuyWeapon(parseInt(e.key) - 1);
+  if (e.code === 'KeyE' && locationStage === 'peaceful') interactNearby();
+});
+window.addEventListener('keyup', e => keys[e.code] = false);
+window.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
+window.addEventListener('mousedown', e => { if (e.target === canvas) mouse.down = true; });
+window.addEventListener('mouseup', () => mouse.down = false);
+
+const moveStick = { active: false, dx: 0, dy: 0 };
+const aimStick = { active: false, dx: 0, dy: 0 };
+
+function bindStick(zoneId, knobId, state) {
+  const zone = document.getElementById(zoneId);
+  const knob = document.getElementById(knobId);
+  zone.addEventListener('touchstart', e => { e.preventDefault(); state.active = true; updateStick(e.touches[0]); });
+  zone.addEventListener('touchmove', e => { e.preventDefault(); if (state.active) updateStick(e.touches[0]); });
+  zone.addEventListener('touchend', () => {
+    state.active = false; state.dx = 0; state.dy = 0;
+    knob.style.transform = 'translate(0px, 0px)';
+  });
+  function updateStick(touch) {
+    const rect = zone.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    let dx = touch.clientX - cx;
+    let dy = touch.clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    const max = 35;
+    if (dist > max) { dx = (dx / dist) * max; dy = (dy / dist) * max; }
+    knob.style.transform = `translate(${dx}px, ${dy}px)`;
+    state.dx = dx / max;
+    state.dy = dy / max;
+  }
+}
+bindStick('stickMove', 'knobMove', moveStick);
+bindStick('stickAim', 'knobAim', aimStick);
+
+function renderShop() {
+  const shop = document.getElementById('shop');
+  shop.innerHTML = '';
+
+  if (locationStage === 'peaceful') {
+    const spdCost = 70 + speedLevel * 40;
+    const spdBtn = document.createElement('button');
+    spdBtn.className = 'w-btn';
+    spdBtn.style.borderColor = '#66bb6a';
+    spdBtn.innerHTML = `<span>⚡ Скорость (Ур.${speedLevel}/${MAX_SPEED_LEVEL})</span><span class="w-price">${speedLevel >= MAX_SPEED_LEVEL ? 'МАКС' : spdCost + ' $'}</span>`;
+    spdBtn.onclick = () => buySpeed();
+    shop.appendChild(spdBtn);
+
+    const newRunBtn = document.createElement('button');
+    newRunBtn.className = 'w-btn';
+    newRunBtn.style.borderColor = '#ffa726';
+    newRunBtn.innerHTML = `<span>🔄 Новое прохождение</span><span class="w-price">В меню</span>`;
+    newRunBtn.onclick = () => openMenu();
+    shop.appendChild(newRunBtn);
+    return;
+  }
+
+  WEAPONS.forEach((w, idx) => {
+    const btn = document.createElement('button');
+    btn.className = 'w-btn' + (currentWeapon === idx ? ' active' : '') + (!w.owned ? ' locked' : '');
+    btn.innerHTML = `<span>${w.name}</span><span class="w-price">${w.owned ? (currentWeapon === idx ? 'В руках' : 'Выбрать') : w.price + ' $'}</span>`;
+    btn.onclick = () => selectOrBuyWeapon(idx);
+    shop.appendChild(btn);
+  });
+
+  const spdCost = 70 + speedLevel * 40;
+  const spdBtn = document.createElement('button');
+  spdBtn.className = 'w-btn';
+  spdBtn.style.borderColor = '#66bb6a';
+  spdBtn.innerHTML = `<span>⚡ Скорость (${speedLevel}/${MAX_SPEED_LEVEL})</span><span class="w-price">${speedLevel >= MAX_SPEED_LEVEL ? 'МАКС' : spdCost + ' $'}</span>`;
+  spdBtn.onclick = () => buySpeed();
+  shop.appendChild(spdBtn);
+
+  const armorBtn = document.createElement('button');
+  armorBtn.className = 'w-btn';
+  armorBtn.style.borderColor = '#42a5f5';
+  armorBtn.innerHTML = `<span>🛡️ Броня (+50)</span><span class="w-price">80 $</span>`;
+  armorBtn.onclick = () => buyGear('armor');
+  shop.appendChild(armorBtn);
+
+  const shieldBtn = document.createElement('button');
+  shieldBtn.className = 'w-btn';
+  shieldBtn.style.borderColor = '#4dd0e1';
+  shieldBtn.innerHTML = `<span>🔮 Щит (10с)</span><span class="w-price">120 $</span>`;
+  shieldBtn.onclick = () => buyGear('shield');
+  shop.appendChild(shieldBtn);
+}
+
+function buySpeed() {
+  if (speedLevel >= MAX_SPEED_LEVEL) return;
+  const cost = 70 + speedLevel * 40;
+  if (money >= cost) {
+    money -= cost;
+    speedLevel++;
+    updatePlayerSpeed();
+    addPopup(player.x, player.y - 25, `⚡ Скорость Ур.${speedLevel}!`, '#69f0ae');
+    updateHUD(); renderShop(); saveProgress();
+  }
+}
+
+function selectOrBuyWeapon(idx) {
+  const w = WEAPONS[idx];
+  if (!w) return;
+  if (w.owned) {
+    currentWeapon = idx;
+  } else if (money >= w.price) {
+    money -= w.price;
+    w.owned = true;
+    currentWeapon = idx;
+    updateHUD();
+  }
+  renderShop();
+  saveProgress();
+}
+
+function buyGear(type) {
+  if (type === 'armor' && money >= 80 && player.maxArmor > player.armor) {
+    money -= 80;
+    player.armor = Math.min(player.maxArmor, player.armor + 50);
+    addPopup(player.x, player.y - 25, '+50 Броня', '#42a5f5');
+    updateHUD(); renderShop(); saveProgress();
+  } else if (type === 'shield' && money >= 120) {
+    money -= 120;
+    player.shieldTimer = 600;
+    addPopup(player.x, player.y - 25, 'Щит 10 сек!', '#4dd0e1');
+    updateHUD(); renderShop(); saveProgress();
+  }
+}
+function generateChunk(fromX, toX) {
+  if (locationStage === 'peaceful') return;
+  const cfg = DIFF_CONFIG[difficulty];
+
+  for (let x = fromX; toX > x; x += 450) {
+    if (220 > Math.abs(x)) {
+      safeHouses.push({
+        x: 0, y: 0, w: 180, h: 150,
+        label: locationStage === 'forest' ? '🏡 ДОМ ДИМЫ (РОССИЯ)' : '🏢 ВЪЕЗД В ГОРОД'
+      });
+      continue;
+    }
+
+    if (locationStage === 'forest' && 550 > Math.abs(x - FOREST_CAR_X)) continue;
+    if (locationStage === 'city' && 550 > Math.abs(x - CITY_GIRL_X)) continue;
+
+    if (cfg.houses && 225 > Math.abs(x % 2250)) {
+      const hy = (Math.random() > 0.5 ? 1 : -1) * 190;
+      safeHouses.push({
+        x: x, y: hy, w: 170, h: 140,
+        label: locationStage === 'forest' ? '🏠 ДОМИК-УКРЫТИЕ' : '🏢 ПОДЪЕЗД-УКРЫТИЕ'
+      });
+      continue;
+    }
+
+    for (let i = 0; 6 > i; i++) {
+      const ox = x + Math.random() * 420;
+      const oy = (Math.random() - 0.5) * 1350;
+      if (85 > Math.abs(oy)) continue;
+
+      if (locationStage === 'forest') {
+        const isTree = Math.random() > 0.45;
+        obstacles.push({
+          x: ox, y: oy,
+          r: isTree ? 25 + Math.random() * 10 : 18 + Math.random() * 12,
+          type: isTree ? 'tree' : 'rock'
+        });
+      } else {
+        const isCar = Math.random() > 0.45;
+        obstacles.push({
+          x: ox, y: oy,
+          r: isCar ? 26 : 12,
+          type: isCar ? 'car' : 'cone',
+          color: ['#c62828', '#1565c0', '#eceff1', '#f9a825', '#455a64'][Math.floor(Math.random() * 5)]
+        });
+      }
+    }
+
+    if (0.55 > Math.random()) {
+      chests.push({
+        x: x + 80 + Math.random() * 260,
+        y: (Math.random() - 0.5) * 900,
+        opened: false
+      });
+    }
+  }
+}
+
+function isInSafeZone(x, y) {
+  return safeHouses.some(h => Math.abs(x - h.x) < h.w / 2 && Math.abs(y - h.y) < h.h / 2);
+}
+
+function spawnBoss() {
+  if (bossSpawned) return;
+  bossSpawned = true;
+  const cfg = DIFF_CONFIG[difficulty];
+  const bx = FOREST_CAR_X - 180;
+  zombies.push({
+    x: bx, y: 0,
+    r: cfg.bossType === 'hulk' ? 38 : 28,
+    hp: cfg.bossHp,
+    maxHp: cfg.bossHp,
+    speed: cfg.bossType === 'hulk' ? 2.1 : (cfg.bossType === 'mage' ? 1.5 : 2.3),
+    reward: 250,
+    type: 'boss',
+    bossKind: cfg.bossType,
+    summonTimer: 240,
+    angle: Math.PI
+  });
+  document.getElementById('bossBarWrap').style.display = 'block';
+  document.getElementById('bossName').textContent = cfg.bossName;
+  addPopup(player.x, player.y - 40, '⚠️ ВПЕРЕДИ БОСС У МАШИНЫ!', '#ff5252');
+}
+
+function spawnEnemies() {
+  if (locationStage === 'peaceful') return;
+  const cfg = DIFF_CONFIG[difficulty];
+  if (zombies.length >= cfg.maxZombies || isInSafeZone(player.x, player.y)) return;
+  if (locationStage === 'forest' && player.x > FOREST_CAR_X - 400) return;
+  if (locationStage === 'city' && player.x > CITY_GIRL_X - 400) return;
+
+  const angle = Math.random() * Math.PI * 2;
+  const dist = Math.max(canvas.width, canvas.height) * 0.65 + 100;
+  const sx = player.x + Math.cos(angle) * dist;
+  const sy = player.y + Math.sin(angle) * dist;
+
+  if (isInSafeZone(sx, sy)) return;
+
+  const isHorse = cfg.horseChance > Math.random();
+  const cityBonus = locationStage === 'city' ? 25 : 0;
+  zombies.push({
+    x: sx, y: sy,
+    r: isHorse ? 22 : 15,
+    hp: (isHorse ? 75 : 45) + cityBonus,
+    maxHp: (isHorse ? 75 : 45) + cityBonus,
+    speed: isHorse ? 3.15 : 1.55 + Math.random() * 0.5,
+    reward: isHorse ? 25 : 10,
+    type: isHorse ? 'horse' : 'zombie',
+    angle: 0
+  });
+}
+
+function shoot() {
+  if (locationStage === 'peaceful') return;
+  const now = performance.now();
+  const w = WEAPONS[currentWeapon];
+  if (w.rate > now - lastShot) return;
+  lastShot = now;
+
+  for (let i = 0; w.count > i; i++) {
+    const spreadAngle = player.angle + (Math.random() - 0.5) * w.spread;
+    bullets.push({
+      x: player.x + Math.cos(player.angle) * 20,
+      y: player.y + Math.sin(player.angle) * 20,
+      vx: Math.cos(spreadAngle) * w.speed,
+      vy: Math.sin(spreadAngle) * w.speed,
+      r: w.radius,
+      damage: w.damage,
+      color: w.color,
+      type: w.type,
+      blast: w.blast || 0,
+      life: w.life || 90
+    });
+  }
+}
+
+function explode(x, y, radius, damage) {
+  for (let i = 0; 18 > i; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const sp = 2 + Math.random() * 5;
+    particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 22, color: '#ff7043', r: 5 });
+  }
+  zombies.forEach(z => {
+    if (radius + z.r >= Math.hypot(z.x - x, z.y - y)) {
+      z.hp -= damage;
+    }
+  });
+}
+
+function resolveObstacleCollision(entity) {
+  for (const obs of obstacles) {
+    if (Math.abs(obs.x - entity.x) > 120 || Math.abs(obs.y - entity.y) > 120) continue;
+    const dx = entity.x - obs.x;
+    const dy = entity.y - obs.y;
+    const dist = Math.hypot(dx, dy);
+    const minDist = entity.r + obs.r;
+    if (minDist > dist && dist > 0) {
+      const overlap = minDist - dist;
+      entity.x += (dx / dist) * overlap;
+      entity.y += (dy / dist) * overlap;
+    }
+  }
+}
+function enterCityStage() {
+  locationStage = 'city';
+  player.x = 0; player.y = 0; player.hp = player.maxHp;
+  bullets = []; zombies = []; coins = []; particles = []; obstacles = []; safeHouses = []; decals = []; chests = [];
+  generatedUpToX = -600;
+  document.getElementById('zoneBadge').textContent = '🇷🇺 Россия: Город';
+  document.getElementById('zoneBadge').style.background = '#1565c0';
+  document.getElementById('bossBarWrap').style.display = 'none';
+  addPopup(0, -40, '🚗 ДИМА ВЪЕХАЛ В ГОРОД (7000 м до аэропорта)!', '#ffd54f');
+  saveProgress();
+}
+
+function triggerCountryChoice() {
+  isPausedModal = true;
+  zombies = [];
+  document.getElementById('countryModal').style.display = 'flex';
+}
+
+function chooseCountry(name) {
+  chosenCountry = name.trim() || 'Беларусь';
+  document.getElementById('countryModal').style.display = 'none';
+  document.getElementById('welcomeCountryTitle').textContent = `🌍 ДИМА И ДЕВУШКА ПРИЛЕТЕЛИ В СТРАНУ: ${chosenCountry.toUpperCase()}`;
+  document.getElementById('jobModal').style.display = 'flex';
+}
+
+function chooseCustomCountry() {
+  const val = document.getElementById('customCountryInput').value.trim();
+  if (!val) return;
+  chooseCountry(val);
+}
+
+function chooseJob(jobName) {
+  chosenJob = jobName.trim() || 'Медик';
+  document.getElementById('jobModal').style.display = 'none';
+  isPausedModal = false;
+  enterPeacefulLife();
+}
+
+function chooseCustomJob() {
+  const val = document.getElementById('customJobInput').value.trim();
+  if (!val) return;
+  chooseJob(val);
+}
+
+function enterPeacefulLife() {
+  locationStage = 'peaceful';
+  player.x = 0; player.y = 0; player.hp = player.maxHp;
+  bullets = []; zombies = []; coins = []; particles = []; obstacles = []; safeHouses = []; decals = []; chests = [];
+  friendsCount = 0;
+
+  // Дом Димы и девушки в новой стране
+  safeHouses.push({ x: -160, y: -140, w: 180, h: 140, label: `🏡 ДОМ ДИМЫ (${chosenCountry})` });
+
+  // Здание работы Димы
+  workBuilding = { x: 240, y: -140, w: 200, h: 140, label: `🏢 РАБОТА: ${chosenJob.toUpperCase()}` };
+
+  // Девушка Димы рядом
+  npcs = [
+    { x: -60, y: 30, name: 'Девушка Димы ❤️', color: '#ec407a', met: true, isGirlfriend: true, phrase: `Как хорошо в стране ${chosenCountry}!`, vx: 0.4, vy: 0.2, timer: 80 }
+  ];
+
+  // Новые люди для знакомства
+  const peopleNames = ['Алексей', 'Мария', 'Дмитрий', 'Анна', 'Чэнь', 'Лиам', 'Елена', 'Максим', 'София', 'Игорь'];
+  const phrases = [
+    'Привет, Дима! Добро пожаловать к нам!',
+    'Отличная погода сегодня, правда?',
+    'Рады новым соседям! Удачи на работе!',
+    'Приходите вечером на чай с девушкой!',
+    'Здесь очень спокойно и безопасно!'
+  ];
+  for (let i = 0; 10 > i; i++) {
+    const ang = (i / 10) * Math.PI * 2;
+    const rad = 220 + Math.random() * 380;
+    npcs.push({
+      x: Math.cos(ang) * rad,
+      y: Math.sin(ang) * rad,
+      name: peopleNames[i],
+      color: ['#26a69a', '#ab47bc', '#ffa726', '#29b6f6', '#8d6e63'][i % 5],
+      met: false,
+      isGirlfriend: false,
+      phrase: phrases[i % phrases.length],
+      vx: (Math.random() - 0.5) * 1.2,
+      vy: (Math.random() - 0.5) * 1.2,
+      timer: 60 + Math.floor(Math.random() * 120)
+    });
+  }
+
+  document.getElementById('zoneBadge').textContent = `🌍 ${chosenCountry}`;
+  document.getElementById('zoneBadge').style.background = '#2e7d32';
+  document.getElementById('armorWrap').style.display = 'none';
+  document.getElementById('distWrap').style.display = 'none';
+  const lifeEl = document.getElementById('lifeInfo');
+  lifeEl.style.display = 'inline-block';
+  lifeEl.textContent = `💼 Профессия: ${chosenJob} | 🤝 Друзей: 0`;
+
+  renderShop();
+  updateHUD();
+  saveProgress();
+  addPopup(0, -50, `🎉 НОВАЯ ЖИЗНЬ В СТРАНЕ ${chosenCountry.toUpperCase()}!`, '#69f0ae');
+}
+
+let activeInteractTarget = null;
+function interactNearby() {
+  if (!activeInteractTarget) return;
+  if (activeInteractTarget.type === 'work') {
+    const salary = 45;
+    money += salary;
+    addPopup(player.x, player.y - 30, `💼 Зарплата (${chosenJob}): +${salary} $`, '#ffd54f');
+    updateHUD();
+    saveProgress();
+  } else if (activeInteractTarget.type === 'npc') {
+    const p = activeInteractTarget.npc;
+    if (!p.met) {
+      p.met = true;
+      friendsCount++;
+      addPopup(p.x, p.y - 32, `🤝 Вы познакомились: ${p.name}!`, '#69f0ae');
+    } else {
+      addPopup(p.x, p.y - 32, `${p.name}: «${p.phrase}»`, '#fff59d');
+    }
+    document.getElementById('lifeInfo').textContent = `💼 Профессия: ${chosenJob} | 🤝 Друзей: ${friendsCount}`;
+    saveProgress();
+  }
+}
+function updateHUD() {
+  document.getElementById('hpFill').style.width = Math.max(0, (player.hp / player.maxHp) * 100) + '%';
+  document.getElementById('armorFill').style.width = Math.max(0, (player.armor / player.maxArmor) * 100) + '%';
+  document.getElementById('moneyVal').textContent = money;
+
+  if (locationStage !== 'peaceful') {
+    const curDist = Math.max(0, Math.floor(player.x / 20));
+    document.getElementById('distVal').textContent = curDist;
+    document.getElementById('goalVal').textContent = locationStage === 'forest' ? 10000 : 7000;
+    document.getElementById('safeBadge').style.display = isInSafeZone(player.x, player.y) ? 'inline-block' : 'none';
+  } else {
+    document.getElementById('safeBadge').style.display = 'none';
+  }
+
+  const shEl = document.getElementById('shieldHud');
+  if (player.shieldTimer > 0 && locationStage !== 'peaceful') {
+    shEl.style.display = 'inline-block';
+    document.getElementById('shieldVal').textContent = Math.ceil(player.shieldTimer / 60);
+  } else {
+    shEl.style.display = 'none';
+  }
+}
+
+function update() {
+  if (!gameStarted || isGameOver || isPausedModal) return;
+
+  let mx = 0, my = 0;
+  if (keys['KeyW'] || keys['ArrowUp']) my -= 1;
+  if (keys['KeyS'] || keys['ArrowDown']) my += 1;
+  if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
+  if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+  if (moveStick.active) { mx = moveStick.dx; my = moveStick.dy; }
+
+  const len = Math.hypot(mx, my);
+  if (len > 0) {
+    player.x += (mx / len) * player.speed;
+    player.y += (my / len) * player.speed;
+  }
+
+  if (aimStick.active) {
+    player.angle = Math.atan2(aimStick.dy, aimStick.dx);
+    shoot();
+  } else {
+    player.angle = Math.atan2(mouse.y - canvas.height / 2, mouse.x - canvas.width / 2);
+    if (mouse.down) shoot();
+  }
+
+  // РЕЖИМ МИРНОЙ ЖИЗНИ В ВЫБРАННОЙ СТРАНЕ
+  if (locationStage === 'peaceful') {
+    const talkBtn = document.getElementById('talkBtn');
+    activeInteractTarget = null;
+
+    // Движение жителей и девушки
+    npcs.forEach(p => {
+      p.timer--;
+      if (0 >= p.timer) {
+        p.timer = 70 + Math.floor(Math.random() * 110);
+        p.vx = (Math.random() - 0.5) * 1.3;
+        p.vy = (Math.random() - 0.5) * 1.3;
+      }
+      p.x += p.vx;
+      p.y += p.vy;
+      if (Math.abs(p.x) > 750) p.vx *= -1;
+      if (Math.abs(p.y) > 550) p.vy *= -1;
+
+      if (65 > Math.hypot(player.x - p.x, player.y - p.y)) {
+        activeInteractTarget = { type: 'npc', npc: p };
+        talkBtn.textContent = p.met ? `💬 Поговорить: ${p.name}` : `🤝 Познакомиться: ${p.name}`;
+      }
+    });
+
+    if (!activeInteractTarget && workBuilding) {
+      if (Math.abs(player.x - workBuilding.x) < workBuilding.w / 2 + 20 && Math.abs(player.y - workBuilding.y) < workBuilding.h / 2 + 20) {
+        activeInteractTarget = { type: 'work' };
+        talkBtn.textContent = `💼 Поработать (${chosenJob}: +45 $)`;
+      }
+    }
+
+    talkBtn.style.display = activeInteractTarget ? 'block' : 'none';
+
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+      floatingTexts[i].y -= 0.6;
+      floatingTexts[i].life--;
+      if (0 >= floatingTexts[i].life) floatingTexts.splice(i, 1);
+    }
+
+    camera.x = player.x - canvas.width / 2;
+    camera.y = player.y - canvas.height / 2;
+    updateHUD();
+    return;
+  }
+
+  document.getElementById('talkBtn').style.display = 'none';
+
+  // РЕЖИМ ВЫЖИВАНИЯ (ЛЕС И ГОРОД В РОССИИ)
+  if (player.x + 1500 > generatedUpToX) {
+    generateChunk(generatedUpToX, generatedUpToX + 2250);
+    generatedUpToX += 2250;
+  }
+
+  if (locationStage === 'forest' && !bossSpawned && player.x >= FOREST_CAR_X - 850) {
+    spawnBoss();
+  }
+
+  if (locationStage === 'forest' && bossDefeated) {
+    if (75 > Math.hypot(player.x - FOREST_CAR_X, player.y - 0)) {
+      enterCityStage();
+      return;
+    }
+  }
+
+  if (locationStage === 'city') {
+    if (80 > Math.hypot(player.x - CITY_GIRL_X, player.y - 0)) {
+      triggerCountryChoice();
+      return;
+    }
+  }
+
+  resolveObstacleCollision(player);
+
+  if (isInSafeZone(player.x, player.y) && player.maxHp > player.hp) {
+    player.hp = Math.min(player.maxHp, player.hp + 0.15);
+  }
+
+  for (let i = bullets.length - 1; i >= 0; i--) {
+    const b = bullets[i];
+    b.x += b.vx;
+    b.y += b.vy;
+    b.life--;
+
+    let hitObs = false;
+    for (const obs of obstacles) {
+      if (b.r + obs.r > Math.hypot(b.x - obs.x, b.y - obs.y)) {
+        hitObs = true;
+        break;
+      }
+    }
+    if (hitObs) {
+      if (b.type === 'rocket') explode(b.x, b.y, b.blast, b.damage);
+      bullets.splice(i, 1);
+      continue;
+    }
+
+    let hitZombie = false;
+    for (const z of zombies) {
+      if (b.r + z.r > Math.hypot(b.x - z.x, b.y - z.y)) {
+        if (b.type === 'rocket') {
+          explode(b.x, b.y, b.blast, b.damage);
+        } else {
+          z.hp -= b.damage;
+        }
+        hitZombie = true;
+        break;
+      }
+    }
+
+    if (hitZombie || 0 >= b.life) {
+      bullets.splice(i, 1);
+    }
+  }
+
+  const cfg = DIFF_CONFIG[difficulty];
+  if (cfg.spawnRate > Math.random()) spawnEnemies();
+
+  let activeBoss = null;
+  for (let i = zombies.length - 1; i >= 0; i--) {
+    const z = zombies[i];
+
+    if (0 >= z.hp) {
+      coins.push({ x: z.x, y: z.y, val: z.reward });
+      decals.push({ x: z.x, y: z.y, r: z.r * 1.1, alpha: 0.45 });
+      if (decals.length > 60) decals.shift();
+      if (z.type === 'boss') {
+        bossDefeated = true;
+        document.getElementById('bossBarWrap').style.display = 'none';
+        addPopup(z.x, z.y - 30, '🎉 БОСС ПОВЕРЖЕН! САДИСЬ В МАШИНУ!', '#69f0ae');
+      }
+      zombies.splice(i, 1);
+      continue;
+    }
+
+    if (z.type === 'boss') {
+      activeBoss = z;
+      if (z.bossKind === 'mage') {
+        z.summonTimer--;
+        if (0 >= z.summonTimer) {
+          z.summonTimer = 260;
+          addPopup(z.x, z.y - 35, '🔮 МАГ ПРИЗВАЛ ЗОМБИ!', '#ce93d8');
+          for (let m = 0; 3 > m; m++) {
+            zombies.push({
+              x: z.x + (Math.random() - 0.5) * 120,
+              y: z.y + (Math.random() - 0.5) * 120,
+              r: 15, hp: 40, maxHp: 40, speed: 1.9, reward: 5, type: 'zombie', angle: 0
+            });
+          }
+        }
+      }
+    }
+
+    if (!isInSafeZone(player.x, player.y)) {
+      const dx = player.x - z.x;
+      const dy = player.y - z.y;
+      const dist = Math.hypot(dx, dy);
+      z.angle = Math.atan2(dy, dx);
+      if (dist > 0) {
+        const nx = z.x + (dx / dist) * z.speed;
+        const ny = z.y + (dy / dist) * z.speed;
+        if (!isInSafeZone(nx, ny)) {
+          z.x = nx;
+          z.y = ny;
+        }
+      }
+      resolveObstacleCollision(z);
+
+      if (player.r + z.r > dist) {
+        if (0 >= player.shieldTimer) {
+          let dmg = z.type === 'boss' ? (z.bossKind === 'hulk' ? 1.1 : 0.7) : (z.type === 'horse' ? 0.55 : 0.35);
+          if (player.armor > 0) {
+            const absorbed = Math.min(player.armor, dmg * 0.6);
+            player.armor -= absorbed;
+            dmg -= absorbed;
+          }
+          player.hp -= dmg;
+        }
+        if (0 >= player.hp) {
+          isGameOver = true;
+          document.getElementById('finalStats').textContent = `Сложность: ${cfg.label} | Деньги: ${money} $`;
+          document.getElementById('gameOver').style.display = 'flex';
+        }
+      }
+    }
+  }
+
+  if (activeBoss) {
+    document.getElementById('bossHpFill').style.width = Math.max(0, (activeBoss.hp / activeBoss.maxHp) * 100) + '%';
+  }
+
+  for (let i = coins.length - 1; i >= 0; i--) {
+    const c = coins[i];
+    const dist = Math.hypot(player.x - c.x, player.y - c.y);
+    if (85 > dist) {
+      c.x += (player.x - c.x) * 0.12;
+      c.y += (player.y - c.y) * 0.12;
+    }
+    if (player.r + 12 > dist) {
+      money += c.val;
+      coins.splice(i, 1);
+      renderShop();
+    }
+  }
+
+  if (player.shieldTimer > 0) player.shieldTimer--;
+
+  chests.forEach(ch => {
+    if (!ch.opened && player.r + 22 > Math.hypot(player.x - ch.x, player.y - ch.y)) {
+      ch.opened = true;
+      const roll = Math.random();
+      if (0.35 > roll) {
+        const prize = 1 + Math.floor(Math.random() * 50);
+        money += prize;
+        addPopup(ch.x, ch.y - 15, `+${prize} $`, '#ffd54f');
+        renderShop();
+      } else if (0.60 > roll) {
+        player.hp = Math.min(player.maxHp, player.hp + 40);
+        addPopup(ch.x, ch.y - 15, '+40 Аптечка ❤️', '#66bb6a');
+      } else if (0.82 > roll) {
+        player.armor = Math.min(player.maxArmor, player.armor + 50);
+        addPopup(ch.x, ch.y - 15, '+50 Броня 🛡️', '#42a5f5');
+      } else {
+        player.shieldTimer = 600;
+        addPopup(ch.x, ch.y - 15, 'Щит 10 сек! 🔮', '#4dd0e1');
+      }
+      saveProgress();
+    }
+  });
+
+  for (let i = floatingTexts.length - 1; i >= 0; i--) {
+    floatingTexts[i].y -= 0.6;
+    floatingTexts[i].life--;
+    if (0 >= floatingTexts[i].life) floatingTexts.splice(i, 1);
+  }
+
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx; p.y += p.vy; p.life--;
+    if (0 >= p.life) particles.splice(i, 1);
+  }
+
+  camera.x = player.x - canvas.width / 2;
+  camera.y = player.y - canvas.height / 2;
+  updateHUD();
+}
+function draw() {
+  if (locationStage === 'forest') ctx.fillStyle = '#233121';
+  else if (locationStage === 'city') ctx.fillStyle = '#2c3034';
+  else ctx.fillStyle = '#2e5c32';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.save();
+  ctx.translate(-camera.x, -camera.y);
+
+  const tile = 100;
+  const startX = Math.floor(camera.x / tile) * tile;
+  const startY = Math.floor(camera.y / tile) * tile;
+  for (let x = startX; camera.x + canvas.width + tile > x; x += tile) {
+    for (let y = startY; camera.y + canvas.height + tile > y; y += tile) {
+      const hash = Math.abs(Math.sin(x * 12.9898 + y * 78.233));
+      if (locationStage === 'forest') {
+        ctx.fillStyle = hash > 0.5 ? '#263624' : '#202d1e';
+      } else if (locationStage === 'city') {
+        ctx.fillStyle = hash > 0.5 ? '#343a40' : '#2b3035';
+      } else {
+        ctx.fillStyle = hash > 0.5 ? '#38703c' : '#2f6133';
+      }
+      ctx.fillRect(x, y, tile - 1, tile - 1);
+    }
+  }
+
+  if (locationStage === 'forest') {
+    ctx.fillStyle = '#4a4237';
+    ctx.fillRect(camera.x, -38, canvas.width, 76);
+  } else {
+    ctx.fillStyle = '#262a2e';
+    ctx.fillRect(camera.x, -65, canvas.width, 130);
+    ctx.strokeStyle = '#ffd54f';
+    ctx.lineWidth = 4;
+    ctx.setLineDash([28, 22]);
+    ctx.beginPath(); ctx.moveTo(camera.x, 0); ctx.lineTo(camera.x + canvas.width, 0); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  decals.forEach(d => {
+    ctx.fillStyle = `rgba(90, 15, 15, ${d.alpha})`;
+    ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2); ctx.fill();
+  });
+
+  safeHouses.forEach(h => {
+    ctx.fillStyle = 'rgba(46, 125, 50, 0.28)';
+    ctx.fillRect(h.x - h.w / 2, h.y - h.h / 2, h.w, h.h);
+    ctx.strokeStyle = '#66bb6a';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(h.x - h.w / 2, h.y - h.h / 2, h.w, h.h);
+    ctx.fillStyle = '#c8e6c9';
+    ctx.font = 'bold 13px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText(h.label, h.x, h.y - h.h / 2 - 8);
+  });
+
+  if (locationStage === 'peaceful' && workBuilding) {
+    const wb = workBuilding;
+    ctx.fillStyle = 'rgba(30, 136, 229, 0.25)';
+    ctx.fillRect(wb.x - wb.w / 2, wb.y - wb.h / 2, wb.w, wb.h);
+    ctx.strokeStyle = '#42a5f5';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(wb.x - wb.w / 2, wb.y - wb.h / 2, wb.w, wb.h);
+    ctx.fillStyle = '#bbdefb';
+    ctx.font = 'bold 13px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText(wb.label, wb.x, wb.y - wb.h / 2 - 8);
+  }
+
+  if (locationStage === 'forest') {
+    ctx.fillStyle = bossDefeated ? '#ffd54f' : '#546e7a';
+    ctx.beginPath(); ctx.roundRect(FOREST_CAR_X - 45, -26, 90, 52, 10); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 13px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText(bossDefeated ? '🚗 САДИСЬ В МАШИНУ!' : '🔒 ПОБЕДИ БОССА', FOREST_CAR_X, -36);
+  }
+
+  if (locationStage === 'city') {
+    ctx.fillStyle = '#eceff1';
+    ctx.beginPath(); ctx.roundRect(CITY_GIRL_X + 40, -25, 130, 50, 20); ctx.fill();
+    ctx.fillStyle = '#90a4ae';
+    ctx.fillRect(CITY_GIRL_X + 85, -80, 35, 160);
+
+    ctx.fillStyle = '#ec407a';
+    ctx.beginPath(); ctx.arc(CITY_GIRL_X, 0, 15, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffb74d';
+    ctx.beginPath(); ctx.arc(CITY_GIRL_X, 0, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ff80ab';
+    ctx.font = 'bold 14px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText('❤️ ДЕВУШКА (ПОДОЙДИ ЧТОБЫ УЛЕТЕТЬ)', CITY_GIRL_X, -28);
+  }
+
+  if (locationStage === 'peaceful') {
+    npcs.forEach(p => {
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 15, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffcc80';
+      ctx.beginPath(); ctx.arc(p.x, p.y, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = p.met ? '#a5d6a7' : '#ffd54f';
+      ctx.font = 'bold 12px Arial';
+      ctx.textAlign = 'center';
+      ctx.fillText(p.name, p.x, p.y - 22);
+    });
+  }
+
+  const pulse = Math.sin(performance.now() * 0.008) * 1.5;
+  coins.forEach(c => {
+    ctx.fillStyle = '#ffca28';
+    ctx.beginPath(); ctx.arc(c.x, c.y, 8 + pulse * 0.4, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ff6f00'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#3e2723'; ctx.font = 'bold 10px Arial'; ctx.textAlign = 'center';
+    ctx.fillText('$', c.x, c.y + 3.5);
+  });
+
+  chests.forEach(ch => {
+    ctx.fillStyle = ch.opened ? '#4e342e' : '#8d6e63';
+    ctx.fillRect(ch.x - 16, ch.y - 12, 32, 24);
+    ctx.strokeStyle = ch.opened ? '#3e2723' : '#ffb300';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(ch.x - 16, ch.y - 12, 32, 24);
+    if (!ch.opened) {
+      ctx.fillStyle = '#ffd54f';
+      ctx.fillRect(ch.x - 3, ch.y - 4, 6, 8);
+    }
+  });
+
+  zombies.forEach(z => {
+    ctx.save();
+    ctx.translate(z.x, z.y);
+    ctx.rotate(z.angle);
+
+    if (z.type === 'boss') {
+      if (z.bossKind === 'hulk') {
+        ctx.fillStyle = '#2e7d32';
+        ctx.beginPath(); ctx.arc(0, 0, z.r, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#4a148c';
+        ctx.fillRect(-14, -22, 28, 44);
+      } else if (z.bossKind === 'mage') {
+        ctx.fillStyle = '#6a1b9a';
+        ctx.beginPath(); ctx.arc(0, 0, z.r, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#e040fb';
+        ctx.fillRect(12, -4, 18, 8);
+      } else {
+        ctx.fillStyle = '#b71c1c';
+        ctx.beginPath(); ctx.arc(0, 0, z.r, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = '#ffeb3b';
+      ctx.fillRect(10, -7, 5, 4);
+      ctx.fillRect(10, 3, 5, 4);
+    } else if (z.type === 'horse') {
+      ctx.fillStyle = '#4e342e';
+      ctx.beginPath(); ctx.roundRect(-22, -11, 42, 22, 8); ctx.fill();
+      ctx.fillStyle = '#3e2723';
+      ctx.beginPath(); ctx.roundRect(14, -7, 15, 14, 5); ctx.fill();
+      ctx.fillStyle = '#ff1744';
+      ctx.fillRect(23, -5, 3, 2);
+      ctx.fillRect(23, 3, 3, 2);
+    } else {
+      ctx.fillStyle = '#689f38';
+      ctx.fillRect(4, -12, 14, 5);
+      ctx.fillRect(4, 7, 14, 5);
+      ctx.fillStyle = '#37474f';
+      ctx.beginPath(); ctx.ellipse(0, 0, z.r * 0.75, z.r, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#7cb342';
+      ctx.beginPath(); ctx.arc(2, 0, z.r * 0.65, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.fillRect(z.x - 16, z.y - z.r - 10, 32, 5);
+    ctx.fillStyle = z.type === 'boss' ? '#ffea00' : '#ef5350';
+    ctx.fillRect(z.x - 15, z.y - z.r - 9, 30 * (z.hp / z.maxHp), 3);
+  });
+  ctx.save();
+  ctx.translate(player.x, player.y);
+  ctx.rotate(player.angle);
+
+  ctx.fillStyle = '#1565c0';
+  ctx.beginPath(); ctx.ellipse(0, 0, 12, 17, 0, 0, Math.PI * 2); ctx.fill();
+
+  if (locationStage !== 'peaceful') {
+    if (currentWeapon === 0) {
+      ctx.fillStyle = '#b0bec5'; ctx.fillRect(10, -2, 13, 4);
+    } else if (currentWeapon === 1) {
+      ctx.fillStyle = '#5d4037'; ctx.fillRect(6, -3, 12, 6);
+      ctx.fillStyle = '#37474f'; ctx.fillRect(16, -2.5, 14, 5);
+    } else if (currentWeapon === 2) {
+      ctx.fillStyle = '#263238'; ctx.fillRect(8, -4, 24, 8);
+      ctx.fillStyle = '#ffb300'; ctx.fillRect(14, 4, 6, 5);
+    } else if (currentWeapon === 3) {
+      ctx.fillStyle = '#d84315'; ctx.fillRect(-10, -8, 8, 16);
+      ctx.fillStyle = '#455a64'; ctx.fillRect(8, -3, 20, 6);
+    } else if (currentWeapon === 4) {
+      ctx.fillStyle = '#33691e'; ctx.fillRect(-8, -5, 36, 10);
+      ctx.fillStyle = '#bf360c'; ctx.fillRect(26, -6, 5, 12);
+    }
+
+    if (60 > performance.now() - lastShot) {
+      ctx.fillStyle = '#fff59d';
+      ctx.beginPath(); ctx.arc(30, 0, 7, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  ctx.fillStyle = '#ffcc80';
+  ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#3e2723';
+  ctx.beginPath(); ctx.arc(-2, 0, 9, Math.PI * 0.5, Math.PI * 1.5); ctx.fill();
+  ctx.restore();
+
+  ctx.fillStyle = '#90caf9';
+  ctx.font = 'bold 12px Arial';
+  ctx.textAlign = 'center';
+  ctx.fillText('Дима', player.x, player.y - 22);
+
+  if (player.shieldTimer > 0 && locationStage !== 'peaceful') {
+    ctx.strokeStyle = 'rgba(77, 208, 225, 0.85)';
+    ctx.fillStyle = 'rgba(77, 208, 225, 0.16)';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(player.x, player.y, player.r + 12, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+  }
+
+  bullets.forEach(b => {
+    ctx.fillStyle = b.color;
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
+  });
+
+  particles.forEach(p => {
+    ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+  });
+
+  obstacles.forEach(obs => {
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath(); ctx.arc(obs.x + 4, obs.y + 5, obs.r, 0, Math.PI * 2); ctx.fill();
+
+    if (obs.type === 'rock') {
+      ctx.fillStyle = '#78909c';
+      ctx.beginPath(); ctx.arc(obs.x, obs.y, obs.r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#37474f'; ctx.lineWidth = 2.5; ctx.stroke();
+    } else if (obs.type === 'tree') {
+      ctx.fillStyle = '#1b5e20';
+      ctx.beginPath(); ctx.arc(obs.x, obs.y, obs.r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#2e7d32';
+      ctx.beginPath(); ctx.arc(obs.x - 3, obs.y - 3, obs.r * 0.75, 0, Math.PI * 2); ctx.fill();
+    } else if (obs.type === 'car') {
+      ctx.fillStyle = obs.color || '#c62828';
+      ctx.beginPath(); ctx.roundRect(obs.x - 26, obs.y - 14, 52, 28, 7); ctx.fill();
+      ctx.strokeStyle = '#1c1e21'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#263238';
+      ctx.fillRect(obs.x + 6, obs.y - 10, 10, 20);
+      ctx.fillRect(obs.x - 18, obs.y - 10, 8, 20);
+      ctx.fillStyle = '#fff59d';
+      ctx.fillRect(obs.x + 23, obs.y - 11, 3, 5);
+      ctx.fillRect(obs.x + 23, obs.y + 6, 3, 5);
+    } else if (obs.type === 'cone') {
+      ctx.fillStyle = '#ef6c00';
+      ctx.beginPath(); ctx.arc(obs.x, obs.y, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(obs.x, obs.y, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ff6d00';
+      ctx.beginPath(); ctx.arc(obs.x, obs.y, 4.5, 0, Math.PI * 2); ctx.fill();
+    }
+  });
+
+  floatingTexts.forEach(ft => {
+    ctx.fillStyle = ft.color;
+    ctx.font = 'bold 14px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText(ft.text, ft.x, ft.y);
+  });
+
+  ctx.restore();
+}
+
+function saveProgress() {
+  try {
+    const data = {
+      money: money,
+      currentWeapon: currentWeapon,
+      owned: WEAPONS.map(w => w.owned),
+      armor: player.armor,
+      speedLevel: speedLevel
+    };
+    localStorage.setItem('dima_zombie_save_v3', JSON.stringify(data));
+  } catch (e) {}
+}
+
+function loadProgress() {
+  try {
+    const raw = localStorage.getItem('dima_zombie_save_v3');
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    if (typeof data.money === 'number') money = data.money;
+    if (typeof data.armor === 'number') player.armor = data.armor;
+    if (typeof data.speedLevel === 'number') speedLevel = Math.min(MAX_SPEED_LEVEL, data.speedLevel);
+    updatePlayerSpeed();
+    if (Array.isArray(data.owned)) {
+      WEAPONS.forEach((w, i) => {
+        if (typeof data.owned[i] === 'boolean') w.owned = data.owned[i];
+      });
+    }
+    if (typeof data.currentWeapon === 'number' && WEAPONS[data.currentWeapon]?.owned) {
+      currentWeapon = data.currentWeapon;
+    }
+  } catch (e) {}
+}
+
+function startGame(diff) {
+  difficulty = diff;
+  locationStage = 'forest';
+  player.x = 0; player.y = 0; player.hp = player.maxHp; player.shieldTimer = 0;
+  updatePlayerSpeed();
+  bullets = new Array();
+  zombies = new Array();
+  coins = new Array();
+  particles = new Array();
+  obstacles = new Array();
+  safeHouses = new Array();
+  decals = new Array();
+  chests = new Array();
+  npcs = new Array();
+  floatingTexts = new Array();
+  generatedUpToX = -600;
+  bossSpawned = false;
+  bossDefeated = false;
+  isGameOver = false;
+  isPausedModal = false;
+  gameStarted = true;
+  document.getElementById('startMenu').style.display = 'none';
+  document.getElementById('gameOver').style.display = 'none';
+  document.getElementById('countryModal').style.display = 'none';
+  document.getElementById('jobModal').style.display = 'none';
+  document.getElementById('bossBarWrap').style.display = 'none';
+  document.getElementById('armorWrap').style.display = 'block';
+  document.getElementById('distWrap').style.display = 'block';
+  document.getElementById('lifeInfo').style.display = 'none';
+  document.getElementById('zoneBadge').textContent = '🇷🇺 Россия: Лес';
+  document.getElementById('zoneBadge').style.background = '#2e7d32';
+  renderShop();
+  updateHUD();
+}
+
+function openMenu() {
+  gameStarted = false;
+  document.getElementById('gameOver').style.display = 'none';
+  document.getElementById('talkBtn').style.display = 'none';
+  document.getElementById('startMenu').style.display = 'flex';
+}
+
+setInterval(saveProgress, 3000);
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+loadProgress();
+renderShop();
+updateHUD();
+loop();
+</script>
+</body>
+</html>
